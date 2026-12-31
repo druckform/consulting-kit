@@ -131,12 +131,15 @@ druck kit check
 druck kit pack --out dist/consulting-kit-1.0.0.tgz
 ```
 
-`druck kit check` renders `example.md`; on Node below 26 it renders in Docker.
+`druck kit check` renders `example.md`. On Node below 26 it renders in Docker, which works with a
+released druckform, whose Docker image matches its CLI; with a build of druckform's development
+branch the image is older than the CLI, so use Node 26 there.
 
 For now the dev dependency `@druckform/core` points at `vendor/druckform-core-0.7.0.tgz`, a packed
 build of druckform's `kits` branch (`pnpm pack --pack-destination <this repo>/vendor` in
 druckform's `packages/druckform`). `vendor/` is not committed. This is temporary: once druckform
-0.8 is on npm, the dev dependency becomes `@druckform/core@0.8`.
+0.8 is on npm, the dev dependency becomes `@druckform/core@0.8`. CI does not depend on it: a job
+with `source: npm` drops it and installs the minor it tests.
 
 Releases: push a `v*` tag; `.github/workflows/release.yml` packs the kit and publishes it to npm.
 

@@ -17,7 +17,8 @@ jobs:
           # reports 0.7.0 until its next release, so 0.7 is tested against a build of it.
           - druckform: "0.7"
             source: branch
-          # Switch to `source: npm` once @druckform/core 0.8 is on npm.
+          # Switch to `source: npm` once @druckform/core 0.8 is on npm; nothing else needs to
+          # change, the npm path installs the matrix minor itself.
           - druckform: "0.8"
             source: branch
 
@@ -40,9 +41,13 @@ jobs:
           npm install -g "@druckform/core@${{ matrix.druckform }}"
           echo "DRUCK=druck" >> "$GITHUB_ENV"
 
+      # package.json's @druckform/core may point at a vendor/ tarball that only the branch path
+      # creates, so drop it and install the matrix minor instead, without the lockfile.
       - name: Install dependencies
         if: matrix.source == 'npm'
-        run: npm ci
+        run: |
+          npm pkg delete "devDependencies.@druckform/core"
+          npm install --no-package-lock --no-save "@druckform/core@${{ matrix.druckform }}"
 
       # --- druckform from its development branch (kits until 0.8 is released, then main) ---
       - name: Checkout druckform
