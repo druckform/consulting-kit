@@ -9,6 +9,9 @@ jobs:
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # npm trusted publishing (OIDC, no token) and provenance
     env:
       # The runner has Tectonic but not rsvg-convert, mmdc or Java, so `auto` would render in
       # druckform's Docker image. The example needs only Tectonic: render with this druckform.
@@ -31,7 +34,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-          registry-url: https://registry.npmjs.org
+          # No registry-url: its .npmrc with an empty token would shadow OIDC.
 
       - name: Setup Tectonic
         uses: wtfjoke/setup-tectonic@v3
@@ -71,7 +74,15 @@ jobs:
       - name: Pack
         run: $DRUCK kit pack --out kit.tgz
 
+      # Trusted publishing needs npm >= 11.5.1. The first version was published by hand (a trusted
+      # publisher can only be set up for a package that exists), so skip a version already on npm.
       - name: Publish
-        run: npm publish kit.tgz --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm: nothing to publish."
+            exit 0
+          fi
+          npm install -g npm@11
+          npm publish kit.tgz --access public --provenance
