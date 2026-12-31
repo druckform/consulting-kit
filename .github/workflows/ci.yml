@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    # One run per druckform minor the kit lists in package.json (druckform.versions).
+    name: druckform ${{ matrix.druckform }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # @druckform/core 0.7.0 on npm cannot install kits. druckform's development branch
+          # reports 0.7.0 until its next release, so 0.7 is tested against a build of it.
+          - druckform: "0.7"
+            source: branch
+          # Switch to `source: npm` once @druckform/core 0.8 is on npm.
+          - druckform: "0.8"
+            source: branch
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Setup Tectonic
+        uses: wtfjoke/setup-tectonic@v3
+
+      # --- druckform from npm ---
+      - name: Install druckform ${{ matrix.druckform }} from npm
+        if: matrix.source == 'npm'
+        run: |
+          npm install -g "@druckform/core@${{ matrix.druckform }}"
+          echo "DRUCK=druck" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        if: matrix.source == 'npm'
+        run: npm ci
+
+      # --- druckform from its development branch (kits until 0.8 is released, then main) ---
+      - name: Checkout druckform
+        if: matrix.source == 'branch'
+        uses: actions/checkout@v7
+        with:
+          repository: druckform/druckform
+          ref: kits
+          path: .druckform
+
+      - name: Setup pnpm
+        if: matrix.source == 'branch'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.13.2  # druckform's packageManager
+
+      - name: Build druckform
+        if: matrix.source == 'branch'
+        working-directory: .druckform
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -w build
+          pnpm --dir packages/druckform pack --pack-destination "$GITHUB_WORKSPACE/vendor"
+          echo "DRUCK=node $GITHUB_WORKSPACE/.druckform/packages/druckform/dist/cli.js" >> "$GITHUB_ENV"
+
+      # The dev dependency points at vendor/druckform-core-<version>.tgz, packed above from this
+      # build, so its integrity differs from the lockfile's: install without the lockfile.
+      - name: Install dependencies
+        if: matrix.source == 'branch'
+        run: npm install --no-package-lock
+
+      # --- the checks ---
+      - name: Druckform version
+        run: $DRUCK --version
+
+      - name: Tests
+        run: npx vitest run
+
+      - name: Kit check
+        run: $DRUCK kit check
+
+      - name: Kit pack
+        run: $DRUCK kit pack --out kit.tgz

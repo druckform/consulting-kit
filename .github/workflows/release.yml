@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+
+      # Until @druckform/core 0.8 is on npm, `druck kit pack` comes from a build of druckform's
+      # kits branch. Afterwards replace these three steps with:
+      #   npm install -g @druckform/core@0.8 && echo "DRUCK=druck" >> "$GITHUB_ENV"
+      - name: Checkout druckform
+        uses: actions/checkout@v7
+        with:
+          repository: druckform/druckform
+          ref: kits
+          path: .druckform
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.13.2  # druckform's packageManager
+
+      - name: Build druckform
+        working-directory: .druckform
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -w build
+          echo "DRUCK=node $GITHUB_WORKSPACE/.druckform/packages/druckform/dist/cli.js" >> "$GITHUB_ENV"
+
+      - name: Pack
+        run: $DRUCK kit pack --out kit.tgz
+
+      - name: Publish
+        run: npm publish kit.tgz --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
