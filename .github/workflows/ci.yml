@@ -9,6 +9,10 @@ jobs:
     # One run per druckform minor the kit lists in package.json (druckform.versions).
     name: druckform ${{ matrix.druckform }}
     runs-on: ubuntu-latest
+    env:
+      # The runner has Tectonic but not rsvg-convert, mmdc or Java, so `auto` would render in
+      # druckform's Docker image. The example needs only Tectonic: render with this druckform.
+      DRUCK_ENGINE: local
     strategy:
       fail-fast: false
       matrix:

@@ -9,6 +9,10 @@ jobs:
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
+    env:
+      # The runner has Tectonic but not rsvg-convert, mmdc or Java, so `auto` would render in
+      # druckform's Docker image. The example needs only Tectonic: render with this druckform.
+      DRUCK_ENGINE: local
 
     steps:
       - name: Checkout
