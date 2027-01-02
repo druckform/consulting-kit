@@ -1,6 +1,6 @@
 {
   "name": "@druckform/consulting-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Consulting deliverables: findings with severity, evidence and recommendations.",
   "license": "MIT",
   "repository": {
@@ -19,13 +19,13 @@
   },
   "druckform": {
     "versions": [
-      "0.7",
-      "0.8"
+      "0.8",
+      "0.9"
     ],
     "permissions": {}
   },
   "devDependencies": {
-    "@druckform/core": "file:vendor/druckform-core-0.7.0.tgz",
+    "@druckform/core": "^0.8.0",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }
