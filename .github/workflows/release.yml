@@ -5,13 +5,14 @@ on:
     tags:
       - "v*"
 
+# `publish` adds the right to publish. No code of the kit's dependencies runs there.
+permissions:
+  contents: read
+
 jobs:
-  publish:
-    name: Publish to npm
+  check:
+    name: Check and pack
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write  # npm trusted publishing (OIDC, no token) and provenance
     env:
       # The runner has Tectonic but not rsvg-convert, mmdc or Java, so `auto` would render in
       # druckform's Docker image. The example needs only Tectonic: render with this druckform.
@@ -20,6 +21,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the history, for the next step
+
+      # A release contains only what is on main.
+      - name: Tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "::error::The commit of $GITHUB_REF_NAME is not on main."
+            exit 1
+          fi
 
       # A tag that does not match package.json would publish a version nobody tagged.
       - name: Tag matches package.json
@@ -34,55 +46,57 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-          # No registry-url: its .npmrc with an empty token would shadow OIDC.
 
       - name: Setup Tectonic
-        uses: wtfjoke/setup-tectonic@v3
+        uses: wtfjoke/setup-tectonic@5e1ba6e10229bd876c6594189bdab1a62b9d0b1c  # v4.0.6
 
-      # Until @druckform/core 0.8 is on npm, druck comes from a build of druckform's kits branch,
-      # as in CI. Afterwards install it from npm, as CI's npm path does.
-      - name: Checkout druckform
-        uses: actions/checkout@v7
-        with:
-          repository: druckform/druckform
-          ref: kits
-          path: .druckform
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.13.2  # druckform's packageManager
-
-      - name: Build druckform
-        working-directory: .druckform
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm -w build
-          pnpm --dir packages/druckform pack --pack-destination "$GITHUB_WORKSPACE/vendor"
-          echo "DRUCK=node $GITHUB_WORKSPACE/.druckform/packages/druckform/dist/cli.js" >> "$GITHUB_ENV"
-
-      # The dev dependency points at the vendor/ tarball packed above: install without the lockfile.
       - name: Install dependencies
-        run: npm install --no-package-lock
+        run: npm ci
 
       - name: Tests
-        run: npx vitest run
+        run: npm test
 
       - name: Kit check
-        run: $DRUCK kit check
+        run: npx druck kit check
 
       - name: Pack
-        run: $DRUCK kit pack --out kit.tgz
+        run: npx druck kit pack --out kit.tgz
 
-      # Trusted publishing needs npm >= 11.5.1. The first version was published by hand (a trusted
-      # publisher can only be set up for a package that exists), so skip a version already on npm.
+      - name: Upload the packed kit
+        uses: actions/upload-artifact@v7
+        with:
+          name: kit
+          path: kit.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # npm trusted publishing (OIDC, no token) and provenance
+
+    steps:
+      # Trusted publishing needs npm >= 11.5.1, which Node 26 brings along.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          # No registry-url: its .npmrc with an empty token would shadow OIDC.
+
+      - name: Download the packed kit
+        uses: actions/download-artifact@v8
+        with:
+          name: kit
+
+      # Skips a version that is already on npm, so that a release can run again.
       - name: Publish
         run: |
-          name="$(node -p 'require("./package.json").name')"
-          version="$(node -p 'require("./package.json").version')"
+          tar -xzf kit.tgz package/package.json
+          name="$(node -p 'require("./package/package.json").name')"
+          version="$(node -p 'require("./package/package.json").version')"
           if npm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already on npm: nothing to publish."
             exit 0
           fi
-          npm install -g npm@11
-          npm publish kit.tgz --access public --provenance
+          npm publish ./kit.tgz --ignore-scripts --access public --provenance
