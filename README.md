@@ -21,7 +21,7 @@ druck kit add -g @druckform/consulting-kit
 Straight from git, at a tag:
 
 ```sh
-druck kit add git+https://github.com/druckform/consulting-kit#v1.0.0
+druck kit add git+https://github.com/druckform/consulting-kit#v1.1.0
 ```
 
 Then add the kit to a document's frontmatter. It works with any template:
@@ -35,6 +35,16 @@ use: [consulting]
 ```
 
 `example.md` in this repo uses every component.
+
+### Supported versions of druckform
+
+| druckform | Version of this kit |
+|---|---|
+| 0.8 | 1.0.0 or later |
+| 0.9 | 1.1.0 or later |
+
+If druckform says that the kit doesn't support your version, run
+`druck kit update @druckform/consulting-kit`, with `-g` if you added the kit that way.
 
 ## `finding` is code
 
@@ -124,24 +134,22 @@ version you have installed.
 
 ## Development
 
+You need Node 26 and Docker. To render with Tectonic instead, set `DRUCK_ENGINE=local`.
+
 ```sh
-npm install
-npx vitest run
-druck kit check
-druck kit pack --out dist/consulting-kit-1.0.0.tgz
+npm ci
+npm test
+npx druck kit check
+npx druck kit pack --out dist/consulting-kit-1.1.0.tgz
 ```
 
-`druck kit check` renders `example.md`. On Node below 26 it renders in Docker, which works with a
-released druckform, whose Docker image matches its CLI; with a build of druckform's development
-branch the image is older than the CLI, so use Node 26 there.
+`npm ci` also installs druckform. `druck kit check` renders `example.md`.
 
-For now the dev dependency `@druckform/core` points at `vendor/druckform-core-0.7.0.tgz`, a packed
-build of druckform's `kits` branch (`pnpm pack --pack-destination <this repo>/vendor` in
-druckform's `packages/druckform`). `vendor/` is not committed. This is temporary: once druckform
-0.8 is on npm, the dev dependency becomes `@druckform/core@0.8`. CI does not depend on it: a job
-with `source: npm` drops it and installs the minor it tests.
+CI tests the kit with every version of druckform that `package.json` lists. If npm doesn't have a
+version yet, CI builds it from druckform's `main`.
 
-Releases: push a `v*` tag; `.github/workflows/release.yml` packs the kit and publishes it to npm.
+Releases: push a tag such as `v1.1.0` for a commit on `main`. It has to match the version in
+`package.json`. `.github/workflows/release.yml` tests and packs the kit and publishes it to npm.
 
 ## License
 
